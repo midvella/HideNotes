@@ -1,0 +1,19 @@
+{
+  "KPlugin": {
+    "Authors": [
+      {
+        "Email": "264421960+midvella@users.noreply.github.com",
+        "Name": "midvella"
+      }
+    ],
+    "Category": "Utilities",
+    "Description": "Edge-docked sticky notes hidden along screen edge with custom colours, live Markdown, and archive recovery for KDE Plasma",
+    "Icon": "note",
+    "Id": "com.midvella.hidenotes",
+    "License": "MIT",
+    "Name": "Hide Notes",
+    "Version": "1.0.0"
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}
