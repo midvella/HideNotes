@@ -1,7 +1,7 @@
 # Hide Notes
 
 **A hideable note app pinned to the screen edge for KDE Plasma 6**
-
+**KDE Store** - [HideNotes](https://www.opendesktop.org/p/2383101/)
 [English Documentation](../README.md)
 
 ---
