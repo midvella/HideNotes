@@ -1,8 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
 
-import org.kde.kirigami as Kirigami
-
 import "js/IconPaths.js" as IconPaths
 import "js/ThemeIconMap.js" as ThemeIconMap
 
@@ -17,18 +15,32 @@ Item {
     readonly property string plasmaIconName: ThemeIconMap.forGlyph(glyph)
     readonly property real opticalScale: glyph === "archive" ? 1.16 : 1.0
 
-    Kirigami.Icon {
+    Loader {
+        id: themeIcon
         anchors.centerIn: parent
         width: root.width * root.opticalScale
         height: root.height * root.opticalScale
-        visible: root.usePlasmaIconTheme && root.plasmaIconName.length > 0
-        source: root.plasmaIconName
-        color: root.color
+        active: root.usePlasmaIconTheme && root.plasmaIconName.length > 0
+        source: active ? Qt.resolvedUrl("PlasmaThemeIcon.qml") : ""
+    }
+
+    Binding {
+        target: themeIcon.item
+        property: "source"
+        value: root.plasmaIconName
+        when: themeIcon.status === Loader.Ready
+    }
+
+    Binding {
+        target: themeIcon.item
+        property: "color"
+        value: root.color
+        when: themeIcon.status === Loader.Ready
     }
 
     Shape {
         id: vectorShape
-        visible: !root.usePlasmaIconTheme || root.plasmaIconName.length === 0
+        visible: themeIcon.status !== Loader.Ready
         width: 256
         height: 256
         x: (root.width - width * scale) / 2

@@ -2,8 +2,10 @@
 import glob
 import os
 import sys
-from PyQt6.QtCore import QUrl, QtMsgType, qInstallMessageHandler
+from PyQt6.QtCore import QPointF, Qt, QUrl, QtMsgType, qInstallMessageHandler
 from PyQt6.QtQml import QQmlApplicationEngine, QQmlComponent
+from PyQt6.QtQuick import QQuickItem, QQuickWindow
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 qml_warnings = []
@@ -56,6 +58,13 @@ for filename, props in standalone_tests:
             assert obj.property("resolvedInk") == "#faf8f5"
         elif filename == "NoteEditor.qml":
             assert obj.property("taskControlCount") == 1
+        elif filename == "configGeneral.qml":
+            spinbox = obj.findChild(QQuickItem, "notePixelSize")
+            assert obj.property("cfg_useSystemNoteFont") and spinbox.isEnabled()
+            spinbox.setProperty("value", 19)
+            spinbox.valueModified.emit()
+            assert obj.property("cfg_noteFontSize") == 19
+            assert obj.property("cfg_useSystemNoteFont"), "Pixel size must be independent of the font family"
         obj.deleteLater()
         print(f"INSTANTIATED OK: {filename}")
 
@@ -79,7 +88,7 @@ Item {{
         {{ id: "n2", title: "Archived Note", body: "Old", color: 8, customColor: null, customInk: null, pinned: false, archived: true, archivedAt: "2026-11-29T10:00:00.000Z", checklist: [], width: null, height: null, ruled: false }}
     ]
     property string selectedId: "n1"
-    property var selectedNote: notes[0]
+    readonly property var selectedNote: selectedId === "" ? null : NoteStore.find(notes, selectedId)
     property string language: "tr"
     property string stickEdge: "right"
     property bool horizontalSticks: false
@@ -104,6 +113,7 @@ Item {{
     property bool compactPointerInside: false
     property bool fanPointerInside: false
     property bool savingPending: false
+    property int titleCommitCount: 0
     readonly property var activeNotes: notes.filter(function(n) {{ return n.archived !== true }})
     readonly property var archivedNotes: notes.filter(function(n) {{ return n.archived === true }})
     readonly property var visibleNotes: activeNotes
@@ -136,41 +146,41 @@ Item {{
     function archiveDateLabel(v) {{ return "29.11.2026 10:00" }}
     function noteById(id) {{ return NoteStore.find(notes, id) }}
     function updateTitle(id, t, draft) {{
-        notes = NoteStore.withTitle(notes, id, t, text("Untitled note", ""), draft === true)
-        if (id === selectedId) selectedNote = NoteStore.find(notes, id)
+        notes = NoteStore.withTitle(notes, id, t, "", draft === true)
+        if (!draft) titleCommitCount += 1
     }}
     function updateBody(id, b) {{
         notes = NoteStore.withBody(notes, id, b)
-        if (id === selectedId) selectedNote = NoteStore.find(notes, id)
     }}
     function setColor(id, c) {{
         notes = NoteStore.withColor(notes, id, c)
-        if (id === selectedId) selectedNote = NoteStore.find(notes, id)
     }}
     function setCustomColor(id, hex, ink) {{
         notes = NoteStore.withCustomColor(notes, id, hex, ink)
-        if (id === selectedId) selectedNote = NoteStore.find(notes, id)
     }}
     function addCustomColorToPalette(id, hex) {{
         palette = PaletteHelper.append(palette, hex)
     }}
-    function updateConfiguration(k, v) {{}}
+    function updateConfiguration(key, value) {{
+        if (key === "formattedEditing") formattedEditing = value
+        if (key === "noteFontSize") noteFontSize = value
+    }}
     function setRuled(id, r) {{ notes = NoteStore.withRuled(notes, id, r) }}
     function toggleMarkdownChecklist() {{}}
-    function closeNoteCard() {{ flushPendingEditsRequested(); selectedId = ""; selectedNote = null }}
-    function openNote(id) {{ selectedNote = noteById(id); selectedId = id }}
+    function closeNoteCard() {{ flushPendingEditsRequested(); selectedId = "" }}
+    function openNote(id) {{ flushPendingEditsRequested(); selectedId = id }}
     function createNote() {{}}
-    function openArchive() {{ flushPendingEditsRequested(); selectedId = ""; selectedNote = null; archiveDrawerOpen = true }}
+    function openArchive() {{ flushPendingEditsRequested(); selectedId = ""; archiveDrawerOpen = true }}
     function closeArchive() {{ archiveDrawerOpen = false }}
     function archiveNote(id) {{
         flushPendingEditsRequested()
         notes = NoteStore.withArchived(notes, id, new Date().toISOString())
         selectedId = ""
-        selectedNote = null
     }}
-    function restoreArchivedNote(id, openAfter) {{
+    function restoreArchivedNote(id) {{
         notes = NoteStore.withRestored(notes, id)
-        if (openAfter) {{ archiveDrawerOpen = false; openNote(id) }}
+        openNote(id)
+        archiveDrawerOpen = false
     }}
     function deleteNote(id) {{ notes = NoteStore.without(notes, id) }}
     function clearArchivedNotes() {{ notes = NoteStore.withoutArchived(notes) }}
@@ -194,22 +204,6 @@ Item {{
         rootController: harness
     }}
 
-    function runHarnessChecks() {{
-        // 1. Live title update without Enter
-        updateTitle("n1", "Otomatik Başlık", true)
-        if (selectedNote.title !== "Otomatik Başlık") return "Title live draft failed"
-        // 2. Custom per-note colour
-        setCustomColor("n1", "#123456", null)
-        if (selectedNote.customColor !== "#123456") return "Custom colour failed"
-        // 3. Archive & restore flow
-        archiveNote("n1")
-        if (activeNotes.length !== 0 || archivedNotes.length !== 2) return "Archive failed"
-        openArchive()
-        if (!archiveDrawer.visible) return "Archive drawer failed to open"
-        restoreArchivedNote("n1", true)
-        if (activeNotes.length !== 1 || selectedId !== "n1" || archiveDrawer.visible) return "Restore failed"
-        return "OK"
-    }}
 }}
 """
 
@@ -222,10 +216,144 @@ else:
     if harness_obj is None:
         errors.append(f"HARNESS create failed: {[e.toString() for e in comp.errors()]}")
     else:
-        res = harness_obj.runHarnessChecks()
-        assert res == "OK", f"Harness check failed: {res}"
-        harness_obj.deleteLater()
-        print("INTEGRATION HARNESS OK: FanDeck + NoteCard + ArchiveDrawer")
+        def descendants(item):
+            for child in item.childItems():
+                yield child
+                yield from descendants(child)
+
+        def note_details():
+            return harness_obj.property("selectedNote").toVariant()
+
+        def click(item):
+            assert item is not None and item.isVisible()
+            center = QPointF(item.width() / 2, item.height() / 2)
+            QTest.mouseClick(window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+                             item.mapToScene(center).toPoint())
+
+        window = QQuickWindow()
+        window.resize(720, 520)
+        harness_obj.setParent(window)
+        harness_obj.setParentItem(window.contentItem())
+        window.show()
+        window.requestActivate()
+        QTest.qWait(220)
+
+        title_editor = harness_obj.findChild(QQuickItem, "hideNotesTitle")
+        assert title_editor is not None, "The note title field is missing"
+        assert title_editor.property("text") == "Initial Title"
+        assert harness_obj.property("titleCommitCount") == 0
+
+        title_editor.forceActiveFocus()
+        QTest.keyClick(window, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+        for key in (Qt.Key.Key_T, Qt.Key.Key_I, Qt.Key.Key_T, Qt.Key.Key_L, Qt.Key.Key_E):
+            QTest.keyClick(window, key)
+        assert note_details()["title"] == "title", "Keystrokes should save the title draft"
+        assert note_details()["body"] == "Hello world"
+        assert harness_obj.property("titleCommitCount") == 0
+        QTest.keyClick(window, Qt.Key.Key_Return)
+        assert note_details()["title"] == "title"
+        assert note_details()["body"] == "Hello world"
+        assert harness_obj.property("titleCommitCount") == 1, "Enter should commit the edited title exactly once"
+
+        harness_obj.setCustomColor("n1", "#123456", None)
+        assert note_details()["customColor"] == "#123456"
+        harness_obj.openArchive()
+        assert harness_obj.property("titleCommitCount") == 1, "Opening the archive must not recommit the title"
+        QTest.qWait(220)
+        archive_list = harness_obj.findChild(QQuickItem, "hideNotesArchiveList")
+        assert archive_list is not None
+        assert archive_list.property("count") == 1
+        restore = next(
+            item for item in descendants(archive_list)
+            if item.objectName() == "hideNotesRestore" and item.isVisible()
+        )
+        center = QPointF(restore.width() / 2, restore.height() / 2)
+        QTest.mouseClick(
+            window, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+            restore.mapToScene(center).toPoint(),
+        )
+        assert harness_obj.property("selectedId") == "n2", "Restore must open the archived note"
+        assert not harness_obj.property("archiveDrawerOpen")
+        assert not note_details()["archived"]
+        assert note_details()["archivedAt"] is None
+        assert note_details()["body"] == "Old"
+        assert title_editor.property("text") == "Archived Note"
+
+        harness_obj.openNote("n1")
+        assert title_editor.property("text") == "title"
+        assert note_details()["body"] == "Hello world"
+        title_editor.forceActiveFocus()
+        QTest.keyClick(window, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+        app.clipboard().setText("İstanbul notu")
+        QTest.keyClick(window, Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
+        save_title = harness_obj.findChild(QQuickItem, "saveNoteTitle")
+        click(save_title)
+        assert harness_obj.property("titleCommitCount") == 2, "The save button must commit once"
+        harness_obj.openNote("n2")
+        assert title_editor.property("text") == "Archived Note"
+        harness_obj.openNote("n1")
+        assert title_editor.property("text") == "İstanbul notu"
+
+        note_editor = harness_obj.findChild(QQuickItem, "hideNotesEditor")
+        source_editor = note_editor.property("textEditor")
+        mode_button = harness_obj.findChild(QQuickItem, "toggleMarkdownPreview")
+        contents = ("Plain  text  \n\nhttps://example.test/?q=notes&keep=1\n"
+                    "[Explicit link](https://example.test/guide)\n\n**Bold**\n")
+        source_editor.forceActiveFocus()
+        QTest.keyClick(window, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+        app.clipboard().setText(contents)
+        QTest.keyClick(window, Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
+        assert note_details()["body"] == contents, "Pasting plain text must preserve spelling and spaces"
+        click(mode_button)
+        assert note_editor.property("showingPreview") and note_details()["body"] == contents
+        click(note_editor.findChild(QQuickItem, "hideNotesMarkdownPreview"))
+        assert source_editor.hasActiveFocus() and not note_editor.property("showingPreview")
+        QTest.keyClick(window, Qt.Key.Key_End, Qt.KeyboardModifier.ControlModifier)
+        QTest.keyClick(window, Qt.Key.Key_X)
+        edited = contents + "x"
+        assert note_details()["body"] == edited
+        QTest.keyClick(window, Qt.Key.Key_Escape)
+        assert note_editor.property("showingPreview")
+        click(mode_button)
+        assert not note_editor.property("showingPreview") and note_details()["body"] == edited
+        assert source_editor.property("text") == edited
+        click(mode_button)
+        assert note_editor.property("showingPreview") and note_details()["body"] == edited
+        harness_obj.openNote("n2")
+        assert note_details()["body"] == "Old"
+        harness_obj.openNote("n1")
+        assert note_details()["body"] == edited
+
+        QTest.keyClick(window, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+        assert note_editor.property("searchOpen")
+        search = note_editor.findChild(QQuickItem, "hideNotesSearchInput")
+        counter = note_editor.findChild(QQuickItem, "hideNotesSearchCounter")
+        search.setProperty("text", "example.test")
+        app.processEvents()
+        assert counter.property("text") == "1 / 2"
+        assert source_editor.property("selectionStart") == edited.index("example.test")
+        QTest.keyClick(window, Qt.Key.Key_Return)
+        app.processEvents()
+        assert counter.property("text") == "2 / 2"
+        assert source_editor.property("selectionStart") == edited.rindex("example.test")
+        QTest.keyClick(window, Qt.Key.Key_Return)
+        assert counter.property("text") == "1 / 2"
+        QTest.keyClick(window, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier)
+        assert counter.property("text") == "2 / 2"
+        QTest.keyClick(window, Qt.Key.Key_Escape)
+        assert not note_editor.property("searchOpen")
+        assert note_editor.property("showingPreview") and note_details()["body"] == edited
+
+        click(harness_obj.findChild(QQuickItem, "noteSettingsToggle"))
+        QTest.qWait(220)
+        click(harness_obj.findChild(QQuickItem, "increaseNoteFont"))
+        assert harness_obj.property("noteFontSize") == 13
+        assert source_editor.property("font").pixelSize() == 13
+        assert title_editor.property("font").pixelSize() == 17
+
+        window.close()
+        window.deleteLater()
+        print("INTEGRATION HARNESS OK: title edit and save, archive restore, exact Markdown round trip, search, pixel size")
 
 app.processEvents()
 

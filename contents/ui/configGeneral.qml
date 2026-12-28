@@ -4,6 +4,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.plasmoid
 
 import "js/Translations.js" as Translations
 import "js/PaletteHelper.js" as PaletteHelper
@@ -15,12 +16,11 @@ Item {
     implicitHeight: 540
     clip: true
 
-    property bool cfg_formattedEditing: false
-    property bool cfg_formattedEditingDefault: false
+    property bool cfg_formattedEditing: true
+    property bool cfg_formattedEditingDefault: true
     property string cfg_language: ""
     property string cfg_languageDefault: ""
     property string cfg_notesJson: ""
-    property string cfg_notesJsonDefault: ""
     property string cfg_fanDirection: "rightToLeft"
     property string cfg_fanDirectionDefault: "rightToLeft"
     property string cfg_stickEdge: "right"
@@ -35,8 +35,8 @@ Item {
     property int cfg_fixedNoteHeightDefault: 480
     property string cfg_paletteJson: ""
     property string cfg_paletteJsonDefault: ""
-    property int cfg_noteFontSize: 12
-    property int cfg_noteFontSizeDefault: 12
+    property int cfg_noteFontSize: 0
+    property int cfg_noteFontSizeDefault: 0
     property string cfg_noteFontFamily: "Noto Sans"
     property string cfg_noteFontFamilyDefault: "Noto Sans"
     property bool cfg_useSystemNoteFont: true
@@ -49,21 +49,19 @@ Item {
     property string cfg_archiveRetentionDefault: "never"
     property string title: ""
 
-    readonly property string effectiveLanguage: Translations.normalize(
-        (cfg_language && cfg_language.length > 0) ? cfg_language : Qt.locale().name
-    )
+    readonly property string effectiveLanguage: Translations.effectiveLanguage(cfg_language, Qt.locale().uiLanguages)
     readonly property var paletteEntries: PaletteHelper.fromJson(cfg_paletteJson)
     readonly property var systemDefaultFont: Kirigami.Theme.defaultFont
     readonly property int systemNoteFontSize: ThemeHelper.readableSystemPixelSize(systemDefaultFont.pointSize)
+    readonly property int effectiveNoteFontSize: ThemeHelper.notePixelSize(cfg_noteFontSize, systemNoteFontSize)
     readonly property string systemNoteFontFamily: systemDefaultFont.family || "Noto Sans"
     readonly property color settingsIconColour: ThemeHelper.appearanceMode(cfg_appearanceMode) === "hidenotes"
         ? "#667784" : Kirigami.Theme.textColor
     readonly property int settingsIconSize: 16
 
     function saveConfig() {
-        if (typeof plasmoid !== "undefined" && plasmoid.configuration && plasmoid.configuration.notesJson !== undefined) {
-            cfg_notesJson = plasmoid.configuration.notesJson
-        }
+        // Plasma passes every configuration key to this page. Preserve the live notes when applying settings.
+        cfg_notesJson = Plasmoid.configuration.notesJson
     }
 
     function text(english, russian) {
@@ -110,13 +108,13 @@ Item {
                     Kirigami.FormData.isSection: true
                 }
 
-                QQC2.ComboBox {
-                    id: languageChooser
+                LanguageChooser {
+                    objectName: "configuredLanguageChooser"
                     Kirigami.FormData.label: appearanceSettings.text("Language:", "Язык:")
-                    model: Translations.languageOptions()
-                    textRole: "text"
-                    currentIndex: Translations.languageIndex(appearanceSettings.effectiveLanguage)
-                    onActivated: cfg_language = model[currentIndex].code
+                    languageSetting: appearanceSettings.cfg_language
+                    onLanguageSelected: function(code) {
+                        appearanceSettings.cfg_language = code
+                    }
                 }
 
                 Kirigami.Separator {
@@ -125,11 +123,9 @@ Item {
                 }
 
                 QQC2.CheckBox {
-                    text: appearanceSettings.text("Formatted editing (may change text layout)", "")
+                    text: appearanceSettings.text("Markdown preview")
                     checked: cfg_formattedEditing
                     onToggled: cfg_formattedEditing = checked
-                    QQC2.ToolTip.visible: hovered
-                    QQC2.ToolTip.text: appearanceSettings.text("Keep off to preserve pasted lines and spaces.", "")
                 }
 
                 QQC2.CheckBox {
@@ -139,23 +135,30 @@ Item {
                     onToggled: cfg_useSystemNoteFont = checked
                 }
 
-                QQC2.SpinBox {
-                    from: 10
-                    to: 24
-                    stepSize: 1
-                    editable: true
-                    value: cfg_noteFontSize
-                    enabled: !cfg_useSystemNoteFont
+                RowLayout {
                     Kirigami.FormData.label: appearanceSettings.text("Text size:", "Размер текста:")
-                    onValueModified: {
-                        cfg_noteFontSize = value
-                        cfg_useSystemNoteFont = false
+
+                    QQC2.SpinBox {
+                        objectName: "notePixelSize"
+                        from: 10
+                        to: Math.max(24, appearanceSettings.effectiveNoteFontSize)
+                        stepSize: 1
+                        editable: true
+                        value: appearanceSettings.effectiveNoteFontSize
+                        Accessible.name: appearanceSettings.text("Text size:", "Размер текста:")
+                        onValueModified: cfg_noteFontSize = ThemeHelper.notePixelSize(value, 12)
+                    }
+
+                    QQC2.Button {
+                        text: appearanceSettings.text("Use system text size")
+                        enabled: cfg_noteFontSize !== 0
+                        onClicked: cfg_noteFontSize = 0
                     }
                 }
 
                 QQC2.Label {
                     visible: cfg_useSystemNoteFont
-                    text: appearanceSettings.systemNoteFontFamily + " · " + appearanceSettings.systemNoteFontSize + " px"
+                    text: appearanceSettings.systemNoteFontFamily + " · " + appearanceSettings.effectiveNoteFontSize + " px"
                     Kirigami.FormData.label: appearanceSettings.text("Current:", "Текущий:")
                     Accessible.description: appearanceSettings.text("System size ", "Системный размер ")
                         + appearanceSettings.systemDefaultFont.pointSize
@@ -176,7 +179,7 @@ Item {
                             icon.width: appearanceSettings.settingsIconSize
                             icon.height: appearanceSettings.settingsIconSize
                             onClicked: {
-                                fontPicker.selectedFont = Qt.font({ family: cfg_noteFontFamily, pixelSize: cfg_noteFontSize })
+                                fontPicker.selectedFont = Qt.font({ family: cfg_noteFontFamily, pixelSize: appearanceSettings.effectiveNoteFontSize })
                                 fontPicker.open()
                             }
                             Accessible.name: appearanceSettings.text("Choose note typeface", "Выбрать шрифт заметок")

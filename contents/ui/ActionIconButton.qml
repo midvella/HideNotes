@@ -1,8 +1,7 @@
 import QtQuick
+import QtQuick.Templates as Templates
 
-import org.kde.plasma.components as PlasmaComponents
-
-PlasmaComponents.ToolButton {
+Templates.ToolButton {
     id: control
 
     property string glyph: "x"
@@ -20,8 +19,10 @@ PlasmaComponents.ToolButton {
     property bool tooltipAlignRight: false
 
     hoverEnabled: true
+    flat: true
     padding: 0
     clip: false
+    Accessible.onPressAction: clicked()
 
     HoverHandler {
         id: pointerCursor

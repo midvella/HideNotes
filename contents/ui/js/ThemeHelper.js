@@ -14,6 +14,12 @@ function readableSystemPixelSize(pointSize) {
     return Math.max(12, Math.round(safePointSize * 96 / 72))
 }
 
+function notePixelSize(value, systemSize) {
+    return typeof value === "number" && isFinite(value) && value > 0
+        ? Math.max(10, Math.min(24, Math.round(value)))
+        : systemSize
+}
+
 function usesPlasmaIconTheme(value) {
     return value === true
 }

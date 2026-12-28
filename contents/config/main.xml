@@ -6,7 +6,7 @@
   <kcfgfile name=""/>
   <group name="General">
     <entry name="formattedEditing" type="Bool">
-      <label>Opt-in formatted editing. Off preserves pasted plain text verbatim.</label>
+      <label>Show a Markdown preview when the note is not being edited.</label>
       <default>true</default>
     </entry>
     <entry name="notesJson" type="String">
@@ -46,15 +46,15 @@
       <default></default>
     </entry>
     <entry name="noteFontSize" type="Int">
-      <label>Base text size for note bodies, in pixels.</label>
-      <default>12</default>
+      <label>Text size in pixels. Use 0 to follow the system size.</label>
+      <default>0</default>
     </entry>
     <entry name="noteFontFamily" type="String">
       <label>Manual font family used only after disabling the system font option.</label>
       <default>Noto Sans</default>
     </entry>
     <entry name="useSystemNoteFont" type="Bool">
-      <label>Use the current Plasma system font for note titles and bodies.</label>
+      <label>Use the current Plasma system font family for note titles and bodies.</label>
       <default>true</default>
     </entry>
     <entry name="appearanceMode" type="String">

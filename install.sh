@@ -2,30 +2,34 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DIST_DIR="$SCRIPT_DIR/dist"
-PACKAGE_PATH="$DIST_DIR/hidenotes.plasmoid"
-APPLET_ID="com.midvella.hidenotes"
+PACKAGE_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/plasma/plasmoids"
+CANONICAL_ID="com.midvella.hidenotes"
 
-mkdir -p "$DIST_DIR"
-rm -f "$PACKAGE_PATH" "$SCRIPT_DIR/hidenotes.zip" "$DIST_DIR/notedeck.plasmoid" "$SCRIPT_DIR/notedeck.zip"
+command -v kpackagetool6 >/dev/null || {
+    echo "KDE Plasma 6 package tool (kpackagetool6) is required." >&2
+    exit 1
+}
 
-(
-    cd "$SCRIPT_DIR"
-    zip -rq "$PACKAGE_PATH" metadata.json contents
-    zip -rq "$SCRIPT_DIR/hidenotes.zip" metadata.json contents docs install.sh README.md LICENSE tests .gitignore
-)
+install_package() {
+    local id="$1" package="$2" action=--install
+    if [[ -f "$PACKAGE_ROOT/$id/metadata.json" ]]; then
+        action=--upgrade
+    fi
+    kpackagetool6 --type Plasma/Applet --packageroot "$PACKAGE_ROOT" "$action" "$package"
+}
 
-if kpackagetool6 --type Plasma/Applet --show "$APPLET_ID" >/dev/null 2>&1; then
-    kpackagetool6 --type Plasma/Applet --upgrade "$PACKAGE_PATH"
-else
-    kpackagetool6 --type Plasma/Applet --install "$PACKAGE_PATH"
-fi
+python3 "$SCRIPT_DIR/package.py"
+mkdir -p "$PACKAGE_ROOT"
+install_package "$CANONICAL_ID" "$SCRIPT_DIR/dist/hidenotes.plasmoid"
 
-# Ensure existing desktop containment applet referencing com.kawela.notedeck continues to work
-NOTEDECK_DIR="$HOME/.local/share/plasma/plasmoids/com.kawela.notedeck"
-if [ -d "$NOTEDECK_DIR" ] && [ ! -L "$NOTEDECK_DIR" ]; then
-    rm -rf "$NOTEDECK_DIR"
-fi
-ln -sfn "$HOME/.local/share/plasma/plasmoids/$APPLET_ID" "$NOTEDECK_DIR"
+# Upgrade old package IDs in place so existing desktop widgets keep their configuration.
+temporary_dir="$(mktemp -d)"
+trap 'rm -r -- "$temporary_dir"' EXIT
+for id in com.kawela.hidenotes com.kawela.notedeck; do
+    [[ -f "$PACKAGE_ROOT/$id/metadata.json" && ! -L "$PACKAGE_ROOT/$id" ]] || continue
+    package="$temporary_dir/$id.plasmoid"
+    python3 "$SCRIPT_DIR/package.py" --compat-id "$id" --output "$package"
+    install_package "$id" "$package"
+done
 
-echo "Hide Notes ($APPLET_ID) installed successfully."
+echo "Hide Notes installed. Sign out and back in if the desktop is still using the previous version."

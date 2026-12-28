@@ -99,6 +99,7 @@ Item {
                     }
 
                     Text {
+                        visible: fanPane.rootController.showStickTitles
                         Layout.fillWidth: true
                         textFormat: Text.PlainText
                         text: fanPane.rootController.displayTitle(modelData)
@@ -115,6 +116,7 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 hoverEnabled: true
+                preventStealing: true
                 cursorShape: Qt.PointingHandCursor
                 onEntered: fanPane.rootController.hoveredId = fanTag.modelData.id
                 onExited: if (fanPane.rootController.hoveredId === fanTag.modelData.id) fanPane.rootController.hoveredId = ""

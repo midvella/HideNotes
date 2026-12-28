@@ -15,6 +15,39 @@ const languageDefinitions = [
 ]
 
 const turkish = {
+    "Markdown preview": "Markdown önizleme",
+    "Edit note text": "Not metnini düzenle",
+    "Find in note": "Notta ara",
+    "Previous match": "Önceki eşleşme",
+    "Next match": "Sonraki eşleşme",
+    "Close search": "Aramayı kapat",
+    "No matches": "Eşleşme yok",
+    "Note title": "Not başlığı",
+    "Save title": "Başlığı kaydet",
+    "Use system text size": "Sistem yazı boyutunu kullan",
+    "Appearance and Language": "Görünüm ve Dil",
+    "Language": "Dil",
+    "System language": "Sistem dili",
+    "Settings": "Ayarlar",
+    "Saved": "Kaydedildi",
+    "Could not save": "Kaydedilemedi",
+    "Show notes": "Notları göster",
+    "Quit": "Çıkış",
+    "System": "Sistem",
+    "Use system font": "Sistem yazı tipini kullan",
+    "words": "kelime",
+    "chars": "karakter",
+    "Format & Paper:": "Biçim ve kâğıt:",
+    "Plain Text": "Düz metin",
+    "Ruled": "Çizgili",
+    "Plain Paper": "Çizgisiz",
+    "Dock edge:": "Ekran kenarı:",
+    "Idle display mode:": "Boştayken görünüm:",
+    "Hidden (Hover)": "Gizli (Hover)",
+    "Dots": "Noktalar",
+    "Always open": "Açık",
+    "Editing:": "Düzenleme:",
+    "Restore": "Geri yükle",
     "Formatted editing (may change text layout)": "Biçimlendirme araçları (satır düzenini değiştirebilir)",
     "Keep off to preserve pasted lines and spaces.": "Yapıştırılan satır ve boşlukları korumak için kapalı bırakın.",
     "Strikethrough": "Üstü çizili",
@@ -121,6 +154,135 @@ const turkish = {
 }
 
 const translations = {
+    "Markdown preview": { ru: "Предпросмотр Markdown", es: "Vista previa de Markdown", id: "Pratinjau Markdown", de: "Markdown-Vorschau", fr: "Aperçu Markdown", pt: "Pré-visualizar Markdown", zh: "Markdown 预览", ja: "Markdown プレビュー", hi: "Markdown पूर्वावलोकन" },
+    "Edit note text": { ru: "Редактировать текст заметки", es: "Editar texto de la nota", id: "Edit teks catatan", de: "Notiztext bearbeiten", fr: "Modifier le texte de la note", pt: "Editar o texto da nota", zh: "编辑笔记文本", ja: "メモの本文を編集", hi: "नोट का पाठ संपादित करें" },
+    "Find in note": { ru: "Найти в заметке", es: "Buscar en la nota", id: "Cari dalam catatan", de: "In Notiz suchen", fr: "Rechercher dans la note", pt: "Buscar na nota", zh: "在笔记中查找", ja: "メモ内を検索", hi: "नोट में खोजें" },
+    "Previous match": { ru: "Предыдущее совпадение", es: "Coincidencia anterior", id: "Hasil sebelumnya", de: "Vorheriger Treffer", fr: "Résultat précédent", pt: "Resultado anterior", zh: "上一个匹配项", ja: "前の一致", hi: "पिछला मिलान" },
+    "Next match": { ru: "Следующее совпадение", es: "Siguiente coincidencia", id: "Hasil berikutnya", de: "Nächster Treffer", fr: "Résultat suivant", pt: "Próximo resultado", zh: "下一个匹配项", ja: "次の一致", hi: "अगला मिलान" },
+    "Close search": { ru: "Закрыть поиск", es: "Cerrar búsqueda", id: "Tutup pencarian", de: "Suche schließen", fr: "Fermer la recherche", pt: "Fechar busca", zh: "关闭搜索", ja: "検索を閉じる", hi: "खोज बंद करें" },
+    "No matches": { ru: "Нет совпадений", es: "No hay coincidencias", id: "Tidak ada hasil", de: "Keine Treffer", fr: "Aucun résultat", pt: "Nenhum resultado", zh: "没有匹配项", ja: "一致なし", hi: "कोई मिलान नहीं" },
+    "Note title": { ru: "Заголовок заметки", es: "Título de la nota", id: "Judul catatan", de: "Notiztitel", fr: "Titre de la note", pt: "Título da nota", zh: "笔记标题", ja: "メモのタイトル", hi: "नोट का शीर्षक" },
+    "Save title": { ru: "Сохранить заголовок", es: "Guardar título", id: "Simpan judul", de: "Titel speichern", fr: "Enregistrer le titre", pt: "Guardar título", zh: "保存标题", ja: "タイトルを保存", hi: "शीर्षक सहेजें" },
+    "Use system text size": { ru: "Использовать системный размер текста", es: "Usar tamaño de texto del sistema", id: "Gunakan ukuran teks sistem", de: "Systemschriftgröße verwenden", fr: "Utiliser la taille de texte du système", pt: "Usar o tamanho de texto do sistema", zh: "使用系统字号", ja: "システムの文字サイズを使用", hi: "सिस्टम पाठ आकार का उपयोग करें" },
+    "Appearance and Language": {
+        ru: "Внешний вид и язык", es: "Apariencia e idioma", id: "Tampilan dan bahasa", de: "Erscheinungsbild und Sprache",
+        fr: "Apparence et langue", pt: "Aparência e idioma", zh: "外观与语言", ja: "外観と言語", hi: "दिखावट और भाषा"
+    },
+    "Language": {
+        ru: "Язык", es: "Idioma", id: "Bahasa", de: "Sprache", fr: "Langue", pt: "Idioma", zh: "语言", ja: "言語", hi: "भाषा"
+    },
+    "System language": {
+        ru: "Язык системы", es: "Idioma del sistema", id: "Bahasa sistem", de: "Systemsprache",
+        fr: "Langue du système", pt: "Idioma do sistema", zh: "系统语言", ja: "システムの言語", hi: "सिस्टम की भाषा"
+    },
+    "Settings": {
+        ru: "Настройки", es: "Configuración", id: "Pengaturan", de: "Einstellungen",
+        fr: "Paramètres", pt: "Configurações", zh: "设置", ja: "設定", hi: "सेटिंग्स"
+    },
+    "Could not save": { ru: "Не удалось сохранить", es: "No se pudo guardar", id: "Tidak dapat menyimpan", de: "Speichern fehlgeschlagen", fr: "Échec de l’enregistrement", pt: "Não foi possível salvar", zh: "保存失败", ja: "保存できませんでした", hi: "सहेजा नहीं जा सका" },
+    "Show notes": { ru: "Показать заметки", es: "Mostrar notas", id: "Tampilkan catatan", de: "Notizen anzeigen", fr: "Afficher les notes", pt: "Mostrar notas", zh: "显示笔记", ja: "ノートを表示", hi: "नोट दिखाएँ" },
+    "Quit": { ru: "Выход", es: "Salir", id: "Keluar", de: "Beenden", fr: "Quitter", pt: "Sair", zh: "退出", ja: "終了", hi: "बंद करें" },
+    "System": { ru: "Системная", es: "Sistema", id: "Sistem", de: "System", fr: "Système", pt: "Sistema", zh: "系统", ja: "システム", hi: "सिस्टम" },
+    "Use system font": { ru: "Использовать системный шрифт", es: "Usar fuente del sistema", id: "Gunakan fon sistem", de: "Systemschrift verwenden", fr: "Utiliser la police du système", pt: "Usar fonte do sistema", zh: "使用系统字体", ja: "システムフォントを使う", hi: "सिस्टम फ़ॉन्ट इस्तेमाल करें" },
+    "Saved": {
+        ru: "Сохранено", es: "Guardado", id: "Tersimpan", de: "Gespeichert",
+        fr: "Enregistré", pt: "Salvo", zh: "已保存", ja: "保存済み", hi: "सहेजा गया"
+    },
+    "words": {
+        ru: "слов", es: "palabras", id: "kata", de: "Wörter", fr: "mots", pt: "palavras", zh: "词", ja: "語", hi: "शब्द"
+    },
+    "chars": {
+        ru: "симв.", es: "caract.", id: "karakter", de: "Zeichen", fr: "caractères", pt: "caract.", zh: "字符", ja: "文字", hi: "वर्ण"
+    },
+    "Format & Paper:": {
+        ru: "Формат и бумага:", es: "Formato y papel:", id: "Format dan kertas:", de: "Format und Papier:",
+        fr: "Format et papier :", pt: "Formato e papel:", zh: "格式与纸张：", ja: "形式と用紙:", hi: "फ़ॉर्मैट और काग़ज़:"
+    },
+    "Plain Text": {
+        ru: "Простой текст", es: "Texto sin formato", id: "Teks polos", de: "Klartext",
+        fr: "Texte brut", pt: "Texto simples", zh: "纯文本", ja: "プレーンテキスト", hi: "सादा टेक्स्ट"
+    },
+    "Ruled": {
+        ru: "В линейку", es: "Con líneas", id: "Bergaris", de: "Liniert",
+        fr: "Ligné", pt: "Pautado", zh: "横线纸", ja: "罫線あり", hi: "रेखाओं वाला"
+    },
+    "Plain Paper": {
+        ru: "Без линеек", es: "Sin líneas", id: "Tanpa garis", de: "Unliniert",
+        fr: "Sans lignes", pt: "Sem pauta", zh: "无横线", ja: "罫線なし", hi: "बिना रेखाओं वाला"
+    },
+    "Dock edge:": {
+        ru: "Край экрана:", es: "Borde de la pantalla:", id: "Tepi layar:", de: "Bildschirmrand:",
+        fr: "Bord de l’écran :", pt: "Borda da tela:", zh: "屏幕边缘：", ja: "画面の端:", hi: "स्क्रीन का किनारा:"
+    },
+    "Idle display mode:": {
+        ru: "В режиме ожидания:", es: "En reposo:", id: "Saat tidak aktif:", de: "Anzeige im Ruhezustand:",
+        fr: "Affichage au repos :", pt: "Em repouso:", zh: "空闲显示方式：", ja: "待機時の表示:", hi: "निष्क्रिय होने पर:"
+    },
+    "Hidden (Hover)": {
+        ru: "До наведения", es: "Oculto hasta señalar", id: "Tampil saat diarahkan", de: "Bei Mausberührung",
+        fr: "Au survol", pt: "Ao passar o cursor", zh: "悬停时显示", ja: "ホバー時に表示", hi: "होवर पर दिखाएँ"
+    },
+    "Dots": {
+        ru: "Точки", es: "Puntos", id: "Titik", de: "Punkte",
+        fr: "Points", pt: "Pontos", zh: "圆点", ja: "ドット", hi: "बिंदु"
+    },
+    "Always open": {
+        ru: "Всегда открыто", es: "Siempre abierto", id: "Selalu terbuka", de: "Immer offen",
+        fr: "Toujours ouvert", pt: "Sempre aberto", zh: "始终展开", ja: "常に表示", hi: "हमेशा खुला"
+    },
+    "Ink:": {
+        ru: "Цвет текста:", es: "Color del texto:", id: "Warna teks:", de: "Textfarbe:",
+        fr: "Couleur du texte :", pt: "Cor do texto:", zh: "文字颜色：", ja: "文字色:", hi: "टेक्स्ट का रंग:"
+    },
+    "Auto": {
+        ru: "Авто", es: "Automático", id: "Otomatis", de: "Automatisch", fr: "Auto", pt: "Automático", zh: "自动", ja: "自動", hi: "स्वचालित"
+    },
+    "Dark": {
+        ru: "Тёмный", es: "Oscuro", id: "Gelap", de: "Dunkel", fr: "Foncé", pt: "Escuro", zh: "深色", ja: "暗い", hi: "गहरा"
+    },
+    "Light": {
+        ru: "Светлый", es: "Claro", id: "Terang", de: "Hell", fr: "Clair", pt: "Claro", zh: "浅色", ja: "明るい", hi: "हल्का"
+    },
+    "Black": {
+        ru: "Чёрный", es: "Negro", id: "Hitam", de: "Schwarz", fr: "Noir", pt: "Preto", zh: "黑色", ja: "黒", hi: "काला"
+    },
+    "Use system background": {
+        ru: "Использовать фон системы", es: "Usar el fondo del sistema", id: "Gunakan latar sistem", de: "Systemhintergrund verwenden",
+        fr: "Utiliser l’arrière-plan système", pt: "Usar o plano de fundo do sistema", zh: "使用系统背景", ja: "システムの背景を使う", hi: "सिस्टम की पृष्ठभूमि इस्तेमाल करें"
+    },
+    "Formatted editing (may change text layout)": {
+        ru: "Форматирование при редактировании (может менять разметку текста)",
+        es: "Edición con formato (puede cambiar la disposición del texto)",
+        id: "Penyuntingan berformat (dapat mengubah tata letak teks)",
+        de: "Formatiertes Bearbeiten (kann das Textlayout ändern)",
+        fr: "Édition avec mise en forme (peut modifier la disposition du texte)",
+        pt: "Edição formatada (pode alterar o layout do texto)", zh: "格式化编辑（可能改变文字布局）",
+        ja: "書式付き編集（テキストの配置が変わる場合があります）", hi: "फ़ॉर्मैट के साथ संपादन (टेक्स्ट का लेआउट बदल सकता है)"
+    },
+    "Keep off to preserve pasted lines and spaces.": {
+        ru: "Оставьте выключенным, чтобы сохранить строки и пробелы при вставке.",
+        es: "Desactívalo para conservar las líneas y los espacios al pegar.",
+        id: "Nonaktifkan untuk mempertahankan baris dan spasi saat menempel.",
+        de: "Deaktivieren, um Zeilen und Leerzeichen beim Einfügen beizubehalten.",
+        fr: "Laissez cette option désactivée pour conserver les lignes et espaces collés.",
+        pt: "Mantenha desativado para preservar linhas e espaços ao colar.", zh: "保持关闭可保留粘贴内容的换行与空格。",
+        ja: "貼り付けた改行と空白を保つにはオフにします。", hi: "पेस्ट की गई पंक्तियाँ और खाली जगह बनाए रखने के लिए इसे बंद रखें।"
+    },
+    "The first colour is the permanent default. Select a swatch to adjust it manually, reorder or remove it.": {
+        ru: "Первый цвет используется по умолчанию и не удаляется. Выберите цвет, чтобы изменить его, переместить или удалить.",
+        es: "El primer color es el predeterminado y es permanente. Selecciona una muestra para ajustarla, moverla o quitarla.",
+        id: "Warna pertama adalah warna bawaan tetap. Pilih warna untuk menyesuaikan, memindahkan, atau menghapusnya.",
+        de: "Die erste Farbe ist dauerhaft der Standard. Wählen Sie eine Farbe, um sie anzupassen, zu verschieben oder zu entfernen.",
+        fr: "La première couleur reste celle par défaut. Sélectionnez une couleur pour la modifier, la déplacer ou la supprimer.",
+        pt: "A primeira cor é o padrão permanente. Selecione uma amostra para editá-la, movê-la ou removê-la.",
+        zh: "第一种颜色始终为默认色。选择色块可手动调整、移动或移除。",
+        ja: "最初の色は既定色です。色見本を選ぶと、調整、並べ替え、削除ができます。",
+        hi: "पहला रंग स्थायी डिफ़ॉल्ट है। किसी रंग को बदलने, खिसकाने या हटाने के लिए उसे चुनें।"
+    },
+    "System picker…": {
+        ru: "Системная палитра…", es: "Selector del sistema…", id: "Pemilih warna sistem…", de: "Systemfarbauswahl…",
+        fr: "Sélecteur système…", pt: "Seletor do sistema…", zh: "系统取色器…", ja: "システムの色選択…", hi: "सिस्टम का रंग चयन…"
+    },
     "notes": {
         ru: "заметок", es: "notas", id: "catatan", de: "Notizen", fr: "notes",
         pt: "notas", zh: "条笔记", ja: "件のメモ", hi: "नोट्स"
@@ -163,9 +325,17 @@ const translations = {
     "Cancel": {
         ru: "Отмена", es: "Cancelar", id: "Batal", de: "Abbrechen", fr: "Annuler", pt: "Cancelar", zh: "取消", ja: "キャンセル", hi: "रद्द करें"
     },
+    "Restore": {
+        ru: "Восстановить", es: "Restaurar", id: "Pulihkan", de: "Wiederherstellen",
+        fr: "Restaurer", pt: "Restaurar", zh: "恢复", ja: "復元", hi: "पुनर्स्थापित"
+    },
     "Restore and open": {
         ru: "Восстановить и открыть", es: "Restaurar y abrir", id: "Pulihkan dan buka", de: "Wiederherstellen und öffnen",
         fr: "Restaurer et ouvrir", pt: "Restaurar e abrir", zh: "恢复并打开", ja: "復元して開く", hi: "पुनर्स्थापित करें और खोलें"
+    },
+    "Editing:": {
+        ru: "Редактирование:", es: "Edición:", id: "Penyuntingan:", de: "Bearbeitung:",
+        fr: "Édition :", pt: "Edição:", zh: "编辑：", ja: "編集:", hi: "संपादन:"
     },
     "Delete permanently": {
         ru: "Удалить навсегда", es: "Eliminar permanentemente", id: "Hapus permanen", de: "Dauerhaft löschen",
@@ -338,30 +508,33 @@ const translations = {
     }
 }
 
+function supportedCode(value) {
+    const code = typeof value === "string" ? value.trim().toLowerCase().split(/[-_.@]/)[0] : ""
+    return languageDefinitions.some(entry => entry.code === code) ? code : ""
+}
+
 function normalize(value) {
-    const code = typeof value === "string" ? value.toLowerCase().replace("_", "-").split("-")[0] : ""
-    for (let index = 0; index < languageDefinitions.length; index += 1) {
-        if (languageDefinitions[index].code === code) {
-            return code
-        }
+    return supportedCode(value) || "en"
+}
+
+function effectiveLanguage(configured, systemLanguages) {
+    const preferred = supportedCode(configured)
+    if (preferred) return preferred
+    const languages = typeof systemLanguages === "string" ? [systemLanguages] : (systemLanguages || [])
+    for (let index = 0; index < languages.length; index += 1) {
+        const code = supportedCode(languages[index])
+        if (code) return code
     }
     return "en"
 }
 
-function languageOptions() {
-    return languageDefinitions.map(function(entry) {
-        return { code: entry.code, text: entry.text }
-    })
+function languageOptions(displayLanguage) {
+    return [{ code: "", text: text(displayLanguage, "System language") }].concat(languageDefinitions)
 }
 
 function languageIndex(value) {
-    const code = normalize(value)
-    for (let index = 0; index < languageDefinitions.length; index += 1) {
-        if (languageDefinitions[index].code === code) {
-            return index
-        }
-    }
-    return 0
+    const code = supportedCode(value)
+    return languageDefinitions.findIndex(entry => entry.code === code) + 1
 }
 
 function text(language, english, russian) {
@@ -369,12 +542,9 @@ function text(language, english, russian) {
     if (locale === "tr") {
         return turkish[english] || english
     }
-    if (locale === "ru") {
-        return russian || english
-    }
     if (locale === "en") {
         return english
     }
     const entry = translations[english]
-    return entry && entry[locale] ? entry[locale] : english
+    return (entry && entry[locale]) || (locale === "ru" && russian) || english
 }

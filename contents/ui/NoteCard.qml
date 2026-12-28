@@ -2,9 +2,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-import org.kde.plasma.components as PlasmaComponents
-import org.kde.kirigami as Kirigami
-
 import "js/PaletteHelper.js" as PaletteHelper
 
 Item {
@@ -12,6 +9,8 @@ Item {
 
     required property var rootController
     required property Item viewRoot
+    property string systemAppearanceLabel: "Plasma"
+    property string storageError: ""
     required property int tabWidth
     required property int tabHeight
     required property int tabStart
@@ -27,9 +26,16 @@ Item {
 
     property bool colorPickerOpen: false
     property bool settingsMenuOpen: false
-    property bool localFormattedMarkdown: true
+    readonly property bool formattedMarkdownActive: rootController.formattedEditing
 
-    readonly property bool formattedMarkdownActive: cardContainer.rootController.formattedEditing && localFormattedMarkdown
+    function setMarkdownPreview(enabled) {
+        rootController.updateConfiguration("formattedEditing", enabled)
+    }
+
+    function changeNoteFontBy(delta) {
+        const size = Math.max(10, Math.min(24, rootController.noteFontSize + delta))
+        rootController.updateConfiguration("noteFontSize", size)
+    }
 
     readonly property color highContrastSelectionColor: cardContainer.tokens.isDark
         ? "#0284c7"
@@ -235,10 +241,13 @@ Item {
 
                         MouseArea {
                             id: mdMouse
+                            objectName: "toggleMarkdownPreview"
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: cardContainer.localFormattedMarkdown = !cardContainer.localFormattedMarkdown
+                            Accessible.role: Accessible.Button
+                            Accessible.name: cardContainer.rootController.text("Markdown preview")
+                            onClicked: cardContainer.setMarkdownPreview(!cardContainer.formattedMarkdownActive)
                         }
                     }
 
@@ -313,6 +322,26 @@ Item {
                     }
 
                     ActionIconButton {
+                        objectName: "hideNotesFindButton"
+                        Layout.preferredWidth: 28
+                        Layout.preferredHeight: 28
+                        glyph: "magnifying-glass"
+                        glyphSize: 14
+                        glyphColor: editor.searchOpen ? cardContainer.actionIconActiveColor : cardContainer.actionIconNormalColor
+                        outlineColor: cardContainer.actionIconBorderColor
+                        hoverFill: cardContainer.tokens.isDark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08)
+                        usePlasmaIconTheme: cardContainer.rootController.usePlasmaIconTheme
+                        Accessible.name: editor.findText
+                        tooltipText: editor.findText + " (Ctrl+F)"
+                        tooltipBg: cardContainer.tokens.buttonBg
+                        tooltipFg: cardContainer.tokens.buttonFg
+                        tooltipBorder: cardContainer.tokens.border
+                        tooltipBelow: true
+                        onClicked: editor.openSearch()
+                    }
+
+                    ActionIconButton {
+                        objectName: "noteSettingsToggle"
                         Layout.preferredWidth: 28
                         Layout.preferredHeight: 28
                         focusPolicy: Qt.NoFocus
@@ -385,12 +414,15 @@ Item {
 
                 TextField {
                     id: titleEditor
+                    objectName: "hideNotesTitle"
                     Layout.fillWidth: true
+                    maximumLength: 72
                     font.bold: true
                     font.pixelSize: cardContainer.rootController.noteFontSize + 4
                     font.family: cardContainer.rootController.noteFontFamily
                     color: cardContainer.tokens.ink
-                    placeholderText: cardContainer.rootController.text("Untitled note", "Новая заметka")
+                    placeholderText: cardContainer.rootController.text("Untitled note", "Новая заметка")
+                    Accessible.name: cardContainer.rootController.text("Note title")
                     placeholderTextColor: cardContainer.tokens.isDark ? "#64748b" : "#94a3b8"
                     selectByMouse: true
                     selectionColor: cardContainer.highContrastSelectionColor
@@ -400,19 +432,25 @@ Item {
                         color: titleEditor.activeFocus
                             ? (cardContainer.tokens.isDark ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.03))
                             : "transparent"
+                        border.width: 1
+                        border.color: titleEditor.activeFocus ? cardContainer.tokens.buttonFg : cardContainer.tokens.border
                     }
 
                     property bool loadingTitle: false
+                    property bool dirty: false
                     property string loadedNoteId: ""
 
-                    function loadSelectedTitle(forceReload) {
-                        const nextId = cardContainer.selectedNote ? cardContainer.selectedNote.id : ""
-                        if (!forceReload && nextId === loadedNoteId) {
+                    function loadSelectedTitle() {
+                        const note = cardContainer.selectedNote
+                        const nextId = note ? note.id : ""
+                        const nextTitle = note ? String(note.title || "") : ""
+                        if (nextId === loadedNoteId && (dirty || text === nextTitle)) {
                             return
                         }
                         loadingTitle = true
-                        text = cardContainer.selectedNote ? String(cardContainer.selectedNote.title || "") : ""
+                        dirty = false
                         loadedNoteId = nextId
+                        text = nextTitle
                         loadingTitle = false
                     }
 
@@ -420,48 +458,74 @@ Item {
                         if (loadingTitle || loadedNoteId === "" || loadedNoteId !== cardContainer.rootController.selectedId) {
                             return
                         }
-                        cardContainer.rootController.updateTitle(loadedNoteId, text, false)
-                        const committed = cardContainer.rootController.noteById(loadedNoteId)
-                        if (committed && text !== committed.title) {
-                            loadingTitle = true
-                            text = committed.title
-                            loadingTitle = false
+                        if (activeFocus && inputMethodComposing) {
+                            Qt.inputMethod.commit()
                         }
+                        if (!dirty) {
+                            return
+                        }
+                        dirty = false
+                        cardContainer.rootController.updateTitle(loadedNoteId, text, false)
+                        loadSelectedTitle()
                     }
 
-                    Component.onCompleted: loadSelectedTitle(true)
+                    Component.onCompleted: loadSelectedTitle()
 
-                    onTextEdited: {
+                    onTextChanged: {
                         if (!loadingTitle && loadedNoteId !== "" && loadedNoteId === cardContainer.rootController.selectedId) {
+                            dirty = true
                             cardContainer.rootController.updateTitle(loadedNoteId, text, true)
                         }
                     }
 
-                    onActiveFocusChanged: {
-                        if (!activeFocus) {
-                            commitTitle()
-                        }
-                    }
+                    onEditingFinished: commitTitle()
+                    onActiveFocusChanged: if (!activeFocus) commitTitle()
 
                     onAccepted: {
                         commitTitle()
-                        editor.textEditor.forceActiveFocus()
+                        editor.focusEditor()
                     }
 
                     Connections {
-                        target: cardContainer.rootController
+                        target: cardContainer
                         function onSelectedNoteChanged() {
-                            titleEditor.loadSelectedTitle(false)
+                            titleEditor.loadSelectedTitle()
                         }
                     }
                 }
 
-                PlasmaComponents.Label {
-                    text: cardContainer.rootController.savingPending
-                        ? cardContainer.rootController.text("Saving…", "Сохранение…")
-                        : cardContainer.rootController.text("Saved", "Сохранено")
+                ActionIconButton {
+                    objectName: "saveNoteTitle"
+                    Layout.preferredWidth: 28
+                    Layout.preferredHeight: 28
+                    enabled: titleEditor.dirty
+                    opacity: enabled ? 1 : 0.38
+                    focusPolicy: Qt.NoFocus
+                    glyph: "check"
+                    glyphSize: 14
+                    glyphColor: cardContainer.tokens.ink
+                    outlineColor: cardContainer.tokens.border
+                    usePlasmaIconTheme: cardContainer.rootController.usePlasmaIconTheme
+                    Accessible.name: cardContainer.rootController.text("Save title")
+                    tooltipText: Accessible.name
+                    tooltipBg: cardContainer.tokens.buttonBg
+                    tooltipFg: cardContainer.tokens.buttonFg
+                    tooltipBorder: cardContainer.tokens.border
+                    onClicked: titleEditor.commitTitle()
+                }
+
+                Label {
+                    horizontalAlignment: Text.AlignLeft
+                    text: {
+                        if (cardContainer.storageError.length > 0) {
+                            return cardContainer.rootController.text("Could not save", "Не удалось сохранить")
+                        }
+                        return cardContainer.rootController.savingPending
+                            ? cardContainer.rootController.text("Saving…", "Сохранение…")
+                            : cardContainer.rootController.text("Saved", "Сохранено")
+                    }
                     color: cardContainer.tokens.ink
-                    opacity: 0.50
+                    opacity: cardContainer.storageError.length > 0 ? 0.85 : 0.50
                     font.family: cardContainer.rootController.noteFontFamily
                     font.pixelSize: 10
                 }
@@ -473,8 +537,9 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 formattedEditing: cardContainer.formattedMarkdownActive
-                noteId: cardContainer.rootController.selectedId
+                noteId: cardContainer.selectedNote ? cardContainer.selectedNote.id : ""
                 markdown: cardContainer.selectedNote ? String(cardContainer.selectedNote.body || "") : ""
+                previewEditText: cardContainer.rootController.text("Edit note text")
                 paperColor: cardContainer.tokens.paper
                 inkColor: cardContainer.tokens.ink
                 selectionColor: cardContainer.highContrastSelectionColor
@@ -498,11 +563,21 @@ Item {
                 quoteText: cardContainer.rootController.text("Quote", "Цитата")
                 checklistText: cardContainer.rootController.text("Checklist", "Чек-лист")
                 toggleTaskPrefix: cardContainer.rootController.text("Toggle task: ", "Переключить задачу: ")
-                onMarkdownEdited: function(body) {
-                    cardContainer.rootController.updateBody(cardContainer.rootController.selectedId, body)
+                findText: cardContainer.rootController.text("Find in note")
+                previousMatchText: cardContainer.rootController.text("Previous match")
+                nextMatchText: cardContainer.rootController.text("Next match")
+                closeSearchText: cardContainer.rootController.text("Close search")
+                noMatchesText: cardContainer.rootController.text("No matches")
+                searchLanguage: cardContainer.rootController.language
+                onSearchOpenChanged: if (searchOpen) {
+                    cardContainer.colorPickerOpen = false
+                    cardContainer.settingsMenuOpen = false
                 }
-                onChecklistToggled: function(taskIndex) {
-                    cardContainer.rootController.toggleMarkdownChecklist(cardContainer.rootController.selectedId, taskIndex)
+                onMarkdownEdited: function(body, editedNoteId) {
+                    cardContainer.rootController.updateBody(editedNoteId, body)
+                }
+                onChecklistToggled: function(taskIndex, editedNoteId) {
+                    cardContainer.rootController.toggleMarkdownChecklist(editedNoteId, taskIndex)
                 }
             }
 
@@ -643,6 +718,25 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     Text {
+                        text: cardContainer.rootController.text("Language:")
+                        color: cardContainer.tokens.ink
+                        font.family: cardContainer.rootController.noteFontFamily
+                        font.pixelSize: 11
+                    }
+                    Item { Layout.fillWidth: true }
+                    LanguageChooser {
+                        objectName: "noteLanguageChooser"
+                        Layout.maximumWidth: 200
+                        languageSetting: cardContainer.rootController.languageSetting ?? ""
+                        onLanguageSelected: function(code) {
+                            cardContainer.rootController.updateConfiguration("language", code)
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
                         text: cardContainer.rootController.text("Text size:", "Размер текста:")
                         color: cardContainer.tokens.ink
                         font.family: cardContainer.rootController.noteFontFamily
@@ -653,10 +747,9 @@ Item {
                         text: "-"
                         Layout.preferredWidth: 30
                         Layout.preferredHeight: 26
-                        onClicked: {
-                            const current = cardContainer.rootController.noteFontSize
-                            cardContainer.rootController.updateConfiguration("noteFontSize", Math.max(10, current - 1))
-                        }
+                        objectName: "decreaseNoteFont"
+                        enabled: cardContainer.rootController.noteFontSize > 10
+                        onClicked: cardContainer.changeNoteFontBy(-1)
                     }
                     Text {
                         text: cardContainer.rootController.noteFontSize + " px"
@@ -669,10 +762,9 @@ Item {
                         text: "+"
                         Layout.preferredWidth: 30
                         Layout.preferredHeight: 26
-                        onClicked: {
-                            const current = cardContainer.rootController.noteFontSize
-                            cardContainer.rootController.updateConfiguration("noteFontSize", Math.min(24, current + 1))
-                        }
+                        objectName: "increaseNoteFont"
+                        enabled: cardContainer.rootController.noteFontSize < 24
+                        onClicked: cardContainer.changeNoteFontBy(1)
                     }
                 }
 
@@ -700,7 +792,10 @@ Item {
                             border.color: cardContainer.formattedMarkdownActive ? (cardContainer.tokens.isDark ? "#38bdf8" : "#1d4ed8") : (cardContainer.tokens.isDark ? "#475569" : "#cbd5e1")
                             Text {
                                 anchors.centerIn: parent
-                                text: "Markdown"
+                                text: cardContainer.rootController.text("Markdown preview")
+                                elide: Text.ElideRight
+                                width: parent.width - 8
+                                horizontalAlignment: Text.AlignHCenter
                                 color: cardContainer.formattedMarkdownActive ? "#ffffff" : (cardContainer.tokens.isDark ? "#f1f5f9" : "#1e293b")
                                 font.family: cardContainer.rootController.noteFontFamily
                                 font.pixelSize: 11
@@ -711,7 +806,7 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: cardContainer.localFormattedMarkdown = true
+                                onClicked: cardContainer.setMarkdownPreview(true)
                             }
                         }
                         Rectangle {
@@ -736,7 +831,7 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: cardContainer.localFormattedMarkdown = false
+                                onClicked: cardContainer.setMarkdownPreview(false)
                             }
                         }
                     }
@@ -931,9 +1026,9 @@ Item {
                         spacing: 4
                         Repeater {
                             model: [
-                                { key: "adaptive", label: "Adaptive" },
+                                { key: "adaptive", label: cardContainer.rootController.text("Adaptive") },
                                 { key: "hidenotes", label: "Hide Notes" },
-                                { key: "plasma", label: "Plasma" }
+                                { key: "plasma", label: cardContainer.systemAppearanceLabel }
                             ]
                             delegate: Rectangle {
                                 required property var modelData

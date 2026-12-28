@@ -2,6 +2,9 @@
 
 function forGlyph(glyph) {
     const names = {
+        "magnifying-glass": "edit-find",
+        "caret-up": "go-up",
+        "caret-down": "go-down",
         "text-strikethrough": "format-text-strikethrough",
         "plus": "list-add",
         "plus-circle": "list-add",

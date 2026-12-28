@@ -11,21 +11,92 @@ function visualBlockRange(plainText, selectionStart, selectionEnd) {
     while (start > 0 && !isBlockSeparator(text.charAt(start - 1))) {
         start -= 1
     }
+    if (end > start && isBlockSeparator(text.charAt(end - 1))) {
+        end -= 1
+    }
     while (end < text.length && !isBlockSeparator(text.charAt(end))) {
         end += 1
     }
     return { start: start, end: end }
 }
 
-function withBlockMarker(markdown, marker) {
-    const source = (markdown || "").replace(/\r\n/g, "\n").replace(/\n+$/, "")
-    return source.split("\n").map(function(line) {
-        return line.trim().length === 0 ? line : marker + line
+function inlineMarkerEdit(source, start, end, marker) {
+    const selected = source.slice(start, end)
+    const content = selected.trim()
+    if (!content) {
+        return { start: start, end: end, text: selected, selectionStart: start, selectionEnd: end }
+    }
+    const offset = selected.indexOf(content)
+    const contentStart = start + offset
+    const contentEnd = contentStart + content.length
+    const outerStart = contentStart - marker.length
+    const outerEnd = contentEnd + marker.length
+    const exactDelimiter = marker !== "*" || (source[outerStart - 1] !== "*" && source[outerEnd] !== "*")
+    if (exactDelimiter && outerStart >= 0 && source.slice(outerStart, contentStart) === marker
+            && source.slice(contentEnd, outerEnd) === marker) {
+        return {
+            start: outerStart, end: outerEnd, text: content,
+            selectionStart: outerStart, selectionEnd: outerStart + content.length
+        }
+    }
+    const enclosed = content.length > marker.length * 2 && content.startsWith(marker) && content.endsWith(marker)
+    const exactInside = marker !== "*" || (content[1] !== "*" && content[content.length - 2] !== "*")
+    const replacement = enclosed && exactInside ? content.slice(marker.length, -marker.length) : marker + content + marker
+    const selectionStart = enclosed && exactInside ? contentStart : contentStart + marker.length
+    return {
+        start: contentStart, end: contentEnd, text: replacement,
+        selectionStart: selectionStart,
+        selectionEnd: selectionStart + (enclosed && exactInside ? replacement.length : content.length)
+    }
+}
+
+function escapeAutomaticLinks(text) {
+    return text.replace(/\b(https?|ftp):(?=\/\/)|\b(www)\.(?=[a-z0-9])|([a-z0-9._%+-]+)@(?=[a-z0-9.-]+\.[a-z]{2,})/gi,
+        function(match, scheme, webPrefix, mailbox) {
+            if (scheme) return scheme + "&#58;"
+            if (webPrefix) return webPrefix + "&#46;"
+            return mailbox + "&#64;"
+        })
+}
+
+function withoutAutomaticLinks(line) {
+    const authoredMarkup = /(^ {0,3}\[[^\]\r\n]+\]:[ \t]*(?:<[^<>\r\n]+>|\S+)|\[[^\]\r\n]+\]\([ \t]*(?:<[^<>\r\n]+>|(?:[^\s()<>\\]|\\.|(?:\([^()\r\n]*\)))+)|<(?:https?:\/\/|mailto:)[^\s<>]+>)|(\x60+)[^\x60]*\2(?!\x60)/gi
+    let result = ""
+    let from = 0
+    let piece
+    while ((piece = authoredMarkup.exec(line)) !== null) {
+        let cursor = piece.index
+        while (cursor > 0 && line[cursor - 1] === "\\") cursor -= 1
+        if ((piece.index - cursor) % 2 === 1) continue
+        result += escapeAutomaticLinks(line.slice(from, piece.index)) + piece[0]
+        from = authoredMarkup.lastIndex
+    }
+    return result + escapeAutomaticLinks(line.slice(from))
+}
+
+function previewMarkdown(source) {
+    // The preview uses Qt's Markdown renderer. Escape HTML and images so notes
+    // never load resources, and suppress implicit links from its GFM dialect.
+    const safe = source.replace(/(<(?:https?:\/\/|mailto:)[^\s<>]+>)|<(?=\/?[A-Za-z]|[!?])|!\[/gi, function(match, explicit) {
+        return explicit || (match === "![" ? "!\\[" : "&lt;")
+    })
+    let fence = ""
+    return safe.split("\n").map(function(line) {
+        const marker = line.match(/^ {0,3}(\x60{3,}|~{3,})(.*)$/)
+        if (fence) {
+            if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && marker[2].trim() === "") fence = ""
+            return line
+        }
+        if (marker) {
+            fence = marker[1]
+            return line
+        }
+        return withoutAutomaticLinks(line)
     }).join("\n")
 }
 
 function toggleBlockMarker(markdown, marker) {
-    const source = (markdown || "").replace(/\r\n/g, "\n").replace(/\n+$/, "")
+    const source = markdown || ""
     const lines = source.split("\n")
     const isTaskMarker = marker.indexOf("[") >= 0
     const stripRegex = isTaskMarker ? /^\s*[-*+]\s+\[[ xX]\]\s*/ : /^\s*>\s?/

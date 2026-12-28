@@ -2,8 +2,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-import org.kde.plasma.components as PlasmaComponents
-
 Rectangle {
     id: drawer
 
@@ -45,14 +43,16 @@ Rectangle {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 1
-                PlasmaComponents.Label {
+                Label {
+                    horizontalAlignment: Text.AlignLeft
                     text: drawer.rootController.text("Archive", "Архив")
                     color: drawer.tokens.ink
                     font.pixelSize: drawer.rootController.noteFontSize + 3
                     font.family: drawer.rootController.noteFontFamily
                     font.bold: true
                 }
-                PlasmaComponents.Label {
+                Label {
+                    horizontalAlignment: Text.AlignLeft
                     text: drawer.rootController.archivedNotes.length === 0
                         ? drawer.rootController.text("No archived notes", "Нет архивированных заметок")
                         : drawer.rootController.archivedNotes.length + " " + drawer.rootController.text("saved here", "сохранено здесь")
@@ -204,7 +204,7 @@ Rectangle {
                     anchors.bottom: parent.bottom
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: drawer.rootController.restoreArchivedNote(modelData.id, true)
+                    onClicked: drawer.rootController.restoreArchivedNote(modelData.id)
                 }
 
                 Row {
@@ -215,16 +215,15 @@ Rectangle {
                     spacing: 2
 
                     ActionIconButton {
+                        objectName: "hideNotesRestore"
                         width: 28
                         height: 28
-                        focusPolicy: Qt.NoFocus
-                        onClicked: drawer.rootController.restoreArchivedNote(modelData.id, true)
+                        focusPolicy: Qt.TabFocus
+                        onClicked: drawer.rootController.restoreArchivedNote(modelData.id)
                         Accessible.name: drawer.rootController.text("Restore and open", "Восстановить и открыть")
-                        tooltipText: Accessible.name
-                        tooltipBg: drawer.tokens.buttonBg
-                        tooltipFg: drawer.tokens.buttonFg
-                        tooltipBorder: drawer.tokens.border
-                        tooltipAlignRight: true
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 350
+                        ToolTip.text: Accessible.name
                         glyph: "arrow-counter-clockwise"
                         glyphSize: drawer.rootController.iconSizeXs
                         glyphColor: drawer.tokens.ink
@@ -237,11 +236,9 @@ Rectangle {
                         focusPolicy: Qt.NoFocus
                         onClicked: drawer.rootController.deleteNote(modelData.id)
                         Accessible.name: drawer.rootController.text("Delete permanently", "Удалить навсегда")
-                        tooltipText: Accessible.name
-                        tooltipBg: drawer.tokens.buttonBg
-                        tooltipFg: drawer.tokens.buttonFg
-                        tooltipBorder: drawer.tokens.border
-                        tooltipAlignRight: true
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 350
+                        ToolTip.text: Accessible.name
                         glyph: "trash-simple"
                         glyphSize: drawer.rootController.iconSizeXs
                         glyphColor: drawer.tokens.ink
@@ -259,16 +256,18 @@ Rectangle {
                 Column {
                     anchors.centerIn: parent
                     spacing: 6
-                    PlasmaComponents.Label {
+                    Label {
                         anchors.horizontalCenter: parent.horizontalCenter
+                        horizontalAlignment: Text.AlignLeft
                         text: drawer.rootController.text("Nothing in archive", "Архив пуст")
                         color: drawer.tokens.ink
                         font.family: drawer.rootController.noteFontFamily
                         font.pixelSize: 13
                         font.weight: Font.DemiBold
                     }
-                    PlasmaComponents.Label {
+                    Label {
                         anchors.horizontalCenter: parent.horizontalCenter
+                        horizontalAlignment: Text.AlignLeft
                         text: drawer.rootController.text("Archived notes can be restored here.", "Сюда можно вернуть архивированные заметки.")
                         color: drawer.tokens.ink
                         opacity: 0.62

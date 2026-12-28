@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 
 import "js/MarkdownHelper.js" as MarkdownHelper
 
@@ -32,71 +33,214 @@ Item {
     property string quoteText: "Quote"
     property string checklistText: "Checklist"
     property string toggleTaskPrefix: "Toggle task: "
+    property string previewEditText: "Edit note text"
+    property string findText: "Find in note"
+    property string previousMatchText: "Previous match"
+    property string nextMatchText: "Next match"
+    property string closeSearchText: "Close search"
+    property string noMatchesText: "No matches"
+    property string searchLanguage: "en"
 
     readonly property real taskControlSize: Math.max(14, Math.min(15, Math.round(noteFontSize * 1.2)))
 
     property alias textEditor: editor
     property alias scrollViewport: editorViewport
-    readonly property int taskControlCount: editor.renderedChecklistEntries.length
+    readonly property bool showingPreview: formattedEditing && !editing && !searchOpen
+    readonly property int taskControlCount: showingPreview ? preview.checklistEntries.length : 0
     readonly property bool bubbleVisible: formatBubble.hasSelection
 
-    signal markdownEdited(string markdown)
-    signal checklistToggled(int taskIndex)
+    property bool editing: false
+    property string sourceMarkdown: ""
+    property bool searchOpen: false
+    property int searchMatchIndex: -1
+    readonly property var searchMatches: searchOpen ? findMatches(sourceMarkdown, searchInput.text) : []
+    readonly property int searchMatchCount: searchMatches.length
+
+    signal markdownEdited(string markdown, string editedNoteId)
+    signal checklistToggled(int taskIndex, string editedNoteId)
 
     clip: true
 
-    function loadMarkdown(forceReload) {
-        if (!forceReload && editor.loadedNoteId === noteId && editor.cachedMarkdown === markdown) {
+    function loadMarkdown() {
+        if (!editor || (editor.loadedNoteId === noteId && sourceMarkdown === markdown)) {
             return
         }
         const changedNote = editor.loadedNoteId !== noteId
-        const previousY = editorViewport.contentY
         const previousCursor = editor.cursorPosition
         editor.loadingStoredText = true
-        editor.text = markdown
         editor.loadedNoteId = noteId
-        if (!changedNote) {
+        editor.text = markdown
+        sourceMarkdown = markdown
+        if (changedNote) {
+            searchOpen = false
+            searchMatchIndex = -1
+            searchInput.text = ""
+            editor.cursorPosition = 0
+            editorViewport.contentY = 0
+            previewViewport.contentY = 0
+            editing = false
+        } else {
             editor.cursorPosition = Math.min(previousCursor, editor.length)
         }
-        editor.refreshDecorations()
         editor.loadingStoredText = false
-        Qt.callLater(function() {
-            editorViewport.contentY = changedNote
-                ? 0
-                : Math.min(previousY, Math.max(0, editorViewport.contentHeight - editorViewport.height))
-        })
+    }
+
+    function focusEditor() {
+        editing = true
+        editor.forceActiveFocus()
+    }
+
+    function findMatches(source, query) {
+        const matches = []
+        if (query === "") {
+            return matches
+        }
+        if (searchLanguage === "tr") {
+            const foldTurkish = function(text) {
+                return text.replace(/[Iİ]/g, function(letter) { return letter === "I" ? "ı" : "i" })
+            }
+            source = foldTurkish(source)
+            query = foldTurkish(query)
+        }
+        const pattern = new RegExp(query.replace(/[.*+?^$\{\}()|[\]\\]/g, "\\$&"), "giu")
+        let match
+        while ((match = pattern.exec(source)) !== null) {
+            matches.push({ start: match.index, end: match.index + match[0].length })
+        }
+        return matches
+    }
+
+    function openSearch() {
+        searchOpen = true
+        searchInput.forceActiveFocus()
+        searchInput.selectAll()
+        if (searchMatchIndex < 0) {
+            selectSearchMatch(0)
+        }
+    }
+
+    function closeSearch() {
+        searchOpen = false
+        searchMatchIndex = -1
+        editor.deselect()
+        if (editing || !formattedEditing) {
+            focusEditor()
+        } else {
+            previewFocus.forceActiveFocus()
+        }
+    }
+
+    function stepSearchMatch(direction) {
+        const index = searchMatchIndex < 0
+            ? (direction > 0 ? 0 : searchMatchCount - 1)
+            : searchMatchIndex + direction
+        selectSearchMatch(index)
+    }
+
+    function refreshSearchSelection() {
+        if (!searchOpen) {
+            return
+        }
+        if (editor.activeFocus) {
+            searchMatchIndex = -1
+        } else {
+            selectSearchMatch(0)
+        }
+    }
+
+    function selectSearchMatch(index) {
+        const count = searchMatches.length
+        if (count === 0) {
+            searchMatchIndex = -1
+            editor.deselect()
+            return
+        }
+        searchMatchIndex = (index + count) % count
+        const match = searchMatches[searchMatchIndex]
+        editor.select(match.start, match.end)
+        Qt.callLater(revealSearchMatch)
+    }
+
+    function revealSearchMatch() {
+        if (!searchOpen || searchMatchIndex < 0) {
+            return
+        }
+        const match = searchMatches[searchMatchIndex]
+        const first = editor.positionToRectangle(match.start)
+        const last = editor.positionToRectangle(match.end)
+        const top = first.y - editor.topPadding
+        const bottom = last.y + last.height + editor.bottomPadding
+        let offset = editorViewport.contentY
+        if (top < offset || bottom - top > editorViewport.height) {
+            offset = top
+        } else if (bottom > offset + editorViewport.height) {
+            offset = bottom - editorViewport.height
+        }
+        const limit = Math.max(editorViewport.originY,
+            editorViewport.originY + editorViewport.contentHeight - editorViewport.height)
+        editorViewport.contentY = Math.max(editorViewport.originY, Math.min(limit, offset))
+    }
+
+    function showPreview() {
+        if (!formattedEditing) {
+            return
+        }
+        editing = false
+    }
+
+    function publishEdit() {
+        if (editor.loadingStoredText || editor.loadedNoteId === "" || editor.loadedNoteId !== noteId || editor.text === sourceMarkdown) {
+            return
+        }
+        const editedId = editor.loadedNoteId
+        sourceMarkdown = editor.text
+        markdownEdited(sourceMarkdown, editedId)
+    }
+
+    function replaceSelection(start, end, replacement) {
+        if (editor.getText(start, end) === replacement) {
+            return
+        }
+        editor.select(start, end)
+        if (editor.cursorSelection !== undefined) {
+            editor.cursorSelection.text = replacement
+        } else {
+            editor.loadingStoredText = true
+            editor.remove(start, end)
+            editor.insert(start, replacement)
+            editor.loadingStoredText = false
+            publishEdit()
+        }
+    }
+
+    function applyInlineMarker(marker) {
+        if (!editor.selectedText.length) {
+            return
+        }
+        const selected = editor.selectedText
+        const start = editor.selectionStart
+        const end = editor.selectionEnd
+        const selection = MarkdownHelper.inlineMarkerEdit(editor.text, start, end, marker)
+        if (selection.text === selected && selection.start === start && selection.end === end) {
+            return
+        }
+        focusEditor()
+        replaceSelection(selection.start, selection.end, selection.text)
+        editor.select(selection.selectionStart, selection.selectionEnd)
     }
 
     function applyBlockMarker(marker) {
-        if (editor.selectedText.length === 0) {
+        if (!editor.selectedText.length) {
             return
         }
-        const plainText = editor.getText(0, editor.length)
-        const range = MarkdownHelper.visualBlockRange(plainText, editor.selectionStart, editor.selectionEnd)
-        const renderedMarkdown = editor.getFormattedText(range.start, range.end)
-        const replacement = MarkdownHelper.toggleBlockMarker(renderedMarkdown, marker)
+        const range = MarkdownHelper.visualBlockRange(editor.text, editor.selectionStart, editor.selectionEnd)
+        const replacement = MarkdownHelper.toggleBlockMarker(editor.getText(range.start, range.end), marker)
         if (replacement.length === 0) {
             return
         }
-        editor.forceActiveFocus()
-        editor.remove(range.start, range.end)
-        editor.insert(range.start, replacement)
-    }
-
-    function applyQuoteOnPress() {
-        if (!quoteAction.enabled) {
-            return
-        }
-        quoteAction.appliedOnPress = true
-        applyBlockMarker("> ")
-    }
-
-    function applyChecklistOnPress() {
-        if (!checklistAction.enabled) {
-            return
-        }
-        checklistAction.appliedOnPress = true
-        applyBlockMarker("- [ ] ")
+        focusEditor()
+        replaceSelection(range.start, range.end, replacement)
+        editor.select(range.start, range.start + replacement.length)
     }
 
     function applyBold() {
@@ -117,33 +261,142 @@ Item {
         }
     }
 
-    function quoteSelection() {
-        applyBlockMarker("> ")
-    }
-
-    function checklistSelection() {
-        applyBlockMarker("- [ ] ")
-    }
-
     function requestChecklistToggle(taskIndex) {
-        checklistToggled(taskIndex)
-    }
-
-    onNoteIdChanged: loadMarkdown(true)
-    onMarkdownChanged: {
-        if (!editor.loadingStoredText && editor.cachedMarkdown !== markdown) {
-            loadMarkdown(true)
+        const editedId = editor.loadedNoteId
+        if (editedId !== "" && editedId === noteId) {
+            checklistToggled(taskIndex, editedId)
         }
     }
-    onFormattedEditingChanged: editor.refreshDecorations()
+
+    onNoteIdChanged: loadMarkdown()
+    onMarkdownChanged: loadMarkdown()
+    onFormattedEditingChanged: editing = false
     onNoteFontSizeChanged: editor.documentLayoutRevision += 1
     onNoteFontFamilyChanged: editor.documentLayoutRevision += 1
     onWidthChanged: editor.documentLayoutRevision += 1
-    Component.onCompleted: loadMarkdown(true)
+    onSearchMatchesChanged: Qt.callLater(refreshSearchSelection)
+    Component.onCompleted: loadMarkdown()
+
+    Keys.onEscapePressed: function(event) {
+        event.accepted = control.searchOpen
+        if (event.accepted) {
+            control.closeSearch()
+        }
+    }
+
+    Shortcut {
+        sequences: [StandardKey.Find]
+        enabled: control.visible && control.noteId !== ""
+        onActivated: control.openSearch()
+    }
+
+    Shortcut {
+        sequence: "F3"
+        enabled: control.visible && control.searchOpen
+        onActivated: control.stepSearchMatch(1)
+    }
+
+    Shortcut {
+        sequence: "Shift+F3"
+        enabled: control.visible && control.searchOpen
+        onActivated: control.stepSearchMatch(-1)
+    }
+
+    component FindButton: ActionIconButton {
+        Layout.preferredWidth: 28
+        Layout.preferredHeight: 28
+        glyphSize: 14
+        glyphColor: control.actionIconColor
+        outlineColor: control.actionIconBorder
+        hoverFill: Qt.rgba(control.inkColor.r, control.inkColor.g, control.inkColor.b, 0.1)
+        usePlasmaIconTheme: control.usePlasmaIconTheme
+        tooltipBg: control.tooltipBg
+        tooltipFg: control.tooltipFg
+        tooltipBorder: control.bubbleBorderColor
+        tooltipBelow: true
+        tooltipAlignRight: true
+        Accessible.name: tooltipText
+    }
+
+    RowLayout {
+        id: searchBar
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 30
+        spacing: 4
+        visible: control.searchOpen
+        z: 24
+
+        TextField {
+            id: searchInput
+            objectName: "hideNotesSearchInput"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            selectByMouse: true
+            placeholderText: control.findText
+            Accessible.name: control.findText
+            selectionColor: control.selectionColor
+            selectedTextColor: control.selectedTextColor
+            placeholderTextColor: Qt.rgba(control.inkColor.r, control.inkColor.g, control.inkColor.b, 0.55)
+            color: control.inkColor
+            leftPadding: 8
+            rightPadding: 8
+            font.family: control.noteFontFamily
+            font.pixelSize: Math.max(12, control.noteFontSize)
+
+            background: Rectangle {
+                radius: 6
+                color: control.bubbleColor
+                border.width: 1
+                border.color: searchInput.activeFocus ? control.actionIconColor : control.bubbleBorderColor
+            }
+
+            Keys.onPressed: function(event) {
+                if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !inputMethodComposing) {
+                    control.stepSearchMatch(event.modifiers & Qt.ShiftModifier ? -1 : 1)
+                    event.accepted = true
+                }
+            }
+        }
+
+        Text {
+            objectName: "hideNotesSearchCounter"
+            color: control.inkColor
+            font.family: control.noteFontFamily
+            font.pixelSize: 11
+            text: searchInput.text === "" ? ""
+                : control.searchMatchCount === 0 ? control.noMatchesText
+                : (control.searchMatchIndex + 1) + " / " + control.searchMatchCount
+        }
+
+        FindButton {
+            objectName: "hideNotesPreviousMatch"
+            glyph: "caret-up"
+            enabled: control.searchMatchCount > 0
+            tooltipText: control.previousMatchText
+            onClicked: control.stepSearchMatch(-1)
+        }
+
+        FindButton {
+            objectName: "hideNotesNextMatch"
+            glyph: "caret-down"
+            enabled: control.searchMatchCount > 0
+            tooltipText: control.nextMatchText
+            onClicked: control.stepSearchMatch(1)
+        }
+
+        FindButton {
+            glyph: "x"
+            tooltipText: control.closeSearchText
+            onClicked: control.closeSearch()
+        }
+    }
 
     Item {
         id: ruledPaper
         anchors.fill: parent
+        anchors.topMargin: control.searchOpen ? searchBar.height + 6 : 0
         visible: control.ruled
         clip: true
 
@@ -152,7 +405,7 @@ Item {
             delegate: Rectangle {
                 required property int index
                 x: 0
-                y: 24 + index * 28 - editorViewport.contentY % 28
+                y: 24 + index * 28 - (control.showingPreview ? previewViewport.contentY : editorViewport.contentY) % 28
                 width: ruledPaper.width
                 height: 1
                 color: control.ruledLineColor
@@ -165,6 +418,8 @@ Item {
         id: editorViewport
         objectName: "noteScrollViewport"
         anchors.fill: parent
+        anchors.topMargin: control.searchOpen ? searchBar.height + 6 : 0
+        visible: !control.showingPreview
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.VerticalFlick
@@ -175,8 +430,9 @@ Item {
 
         TextArea.flickable: TextArea {
             id: editor
+            objectName: "hideNotesSourceEditor"
             z: 1
-            textFormat: control.formattedEditing ? TextEdit.MarkdownText : TextEdit.PlainText
+            textFormat: TextEdit.PlainText
             wrapMode: TextEdit.Wrap
             selectByMouse: true
             selectByKeyboard: true
@@ -196,52 +452,113 @@ Item {
 
             property bool loadingStoredText: false
             property string loadedNoteId: ""
-            property string cachedMarkdown: ""
             property int documentLayoutRevision: 0
-            property var renderedChecklistEntries: []
-            property var renderedQuoteEntries: []
 
-            function refreshDecorations() {
-                const currentText = editor.text
-                cachedMarkdown = currentText
-                if (!control.formattedEditing) {
-                    renderedChecklistEntries = []
-                    renderedQuoteEntries = []
-                    return currentText
-                }
-                const decorations = MarkdownHelper.extractDecorations(currentText, getText(0, length))
-                renderedChecklistEntries = decorations.checklists
-                renderedQuoteEntries = decorations.quotes
-                return currentText
-            }
-
-            onTextChanged: {
-                const exported = refreshDecorations()
-                if (!loadingStoredText && loadedNoteId === control.noteId) {
-                    control.markdownEdited(exported)
-                }
-            }
+            onTextChanged: control.publishEdit()
             onContentHeightChanged: documentLayoutRevision += 1
+            onActiveFocusChanged: {
+                if (!activeFocus && control.editing && !control.searchOpen) {
+                    control.showPreview()
+                }
+            }
+            Keys.onEscapePressed: function(event) {
+                if (control.searchOpen) {
+                    control.closeSearch()
+                    event.accepted = true
+                } else if (control.formattedEditing) {
+                    control.showPreview()
+                    event.accepted = true
+                } else {
+                    event.accepted = false
+                }
+            }
+        }
+    }
+
+    FocusScope {
+        id: previewFocus
+        anchors.fill: parent
+        visible: control.showingPreview
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: control.previewEditText
+        Accessible.onPressAction: control.focusEditor()
+        Keys.onReturnPressed: control.focusEditor()
+        Keys.onEnterPressed: control.focusEditor()
+        Keys.onSpacePressed: control.focusEditor()
+
+        Flickable {
+            id: previewViewport
+            anchors.fill: parent
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            flickableDirection: Flickable.VerticalFlick
+            ScrollBar.vertical: ScrollBar {
+                policy: ScrollBar.AsNeeded
+                width: 10
+            }
+
+            TextArea.flickable: TextArea {
+                id: preview
+                objectName: "hideNotesMarkdownPreview"
+                readOnly: true
+                activeFocusOnPress: false
+                selectByMouse: false
+                selectByKeyboard: false
+                textFormat: TextEdit.MarkdownText
+                text: MarkdownHelper.previewMarkdown(control.sourceMarkdown)
+                wrapMode: TextEdit.Wrap
+                font.pixelSize: control.noteFontSize
+                font.family: control.noteFontFamily
+                leftPadding: 0
+                rightPadding: 16
+                topPadding: 8
+                bottomPadding: 8
+                placeholderText: control.placeholderText
+                placeholderTextColor: editor.placeholderTextColor
+                color: control.inkColor
+                background: null
+                property int documentLayoutRevision: 0
+                readonly property var decorations: {
+                    text
+                    return MarkdownHelper.extractDecorations(control.sourceMarkdown, getText(0, length))
+                }
+                readonly property var checklistEntries: decorations.checklists
+                readonly property var quoteEntries: decorations.quotes
+                onContentHeightChanged: documentLayoutRevision += 1
+            }
+
+            MouseArea {
+                z: 1
+                width: previewViewport.width
+                height: Math.max(previewViewport.height, previewViewport.contentHeight)
+                cursorShape: Qt.IBeamCursor
+                acceptedButtons: Qt.LeftButton
+                onClicked: control.focusEditor()
+            }
         }
     }
 
     Item {
         anchors.fill: parent
+        visible: control.showingPreview
         clip: true
         z: 4
 
         Repeater {
-            model: editor.renderedQuoteEntries
+            model: preview.quoteEntries
 
             delegate: Rectangle {
                 required property var modelData
                 readonly property rect charRect: {
-                    editor.documentLayoutRevision
-                    const pos = Math.max(0, Math.min(modelData.position, editor.length))
-                    return editor.positionToRectangle(pos)
+                    preview.documentLayoutRevision
+                    control.noteFontSize
+                    control.noteFontFamily
+                    const pos = Math.max(0, Math.min(modelData.position, preview.length))
+                    return preview.positionToRectangle(pos)
                 }
                 x: Math.max(1, charRect.x - 12)
-                y: (charRect.y - editorViewport.contentY) + 1
+                y: (charRect.y - previewViewport.contentY) + 1
                 width: 3
                 height: Math.max(16, charRect.height - 2)
                 radius: 2
@@ -255,10 +572,11 @@ Item {
     Item {
         anchors.fill: parent
         clip: true
+        visible: control.showingPreview
         z: 8
 
         Repeater {
-            model: editor.renderedChecklistEntries
+            model: preview.checklistEntries
 
             delegate: FocusScope {
                 id: taskBlock
@@ -266,12 +584,14 @@ Item {
                 objectName: "notionTaskBlock-" + modelData.taskIndex
 
                 readonly property rect charRect: {
-                    editor.documentLayoutRevision
-                    const pos = Math.max(0, Math.min(taskBlock.modelData.position, editor.length))
-                    return editor.positionToRectangle(pos)
+                    preview.documentLayoutRevision
+                    control.noteFontSize
+                    control.noteFontFamily
+                    const pos = Math.max(0, Math.min(taskBlock.modelData.position, preview.length))
+                    return preview.positionToRectangle(pos)
                 }
                 readonly property real textX: charRect.x
-                readonly property real textY: charRect.y - editorViewport.contentY
+                readonly property real textY: charRect.y - previewViewport.contentY
                 readonly property real textHeight: charRect.height
                 readonly property real rowHeight: Math.max(22, textHeight + 4)
                 readonly property real coverWidth: Math.min(36, Math.max(18, textX - 4))
@@ -338,37 +658,22 @@ Item {
     Action {
         id: boldAction
         text: control.boldText
-        enabled: control.formattedEditing && editor.selectedText.length > 0
-        checkable: true
-        checked: editor.cursorSelection.font.bold
-        onTriggered: {
-            editor.cursorSelection.font.bold = checked
-            editor.forceActiveFocus()
-        }
+        enabled: control.formattedEditing && !control.showingPreview && !control.searchOpen && editor.selectedText.length > 0
+        onTriggered: control.applyInlineMarker("**")
     }
 
     Action {
         id: italicAction
         text: control.italicText
-        enabled: control.formattedEditing && editor.selectedText.length > 0
-        checkable: true
-        checked: editor.cursorSelection.font.italic
-        onTriggered: {
-            editor.cursorSelection.font.italic = checked
-            editor.forceActiveFocus()
-        }
+        enabled: boldAction.enabled
+        onTriggered: control.applyInlineMarker("*")
     }
 
     Action {
         id: strikeAction
         text: control.strikethroughText
-        enabled: control.formattedEditing && editor.selectedText.length > 0
-        checkable: true
-        checked: editor.cursorSelection.font.strikeout
-        onTriggered: {
-            editor.cursorSelection.font.strikeout = checked
-            editor.forceActiveFocus()
-        }
+        enabled: boldAction.enabled
+        onTriggered: control.applyInlineMarker("~~")
     }
 
     Shortcut {
@@ -394,28 +699,16 @@ Item {
 
     Action {
         id: quoteAction
-        property bool appliedOnPress: false
         text: control.quoteText
-        enabled: control.formattedEditing && editor.selectedText.length > 0
-        onTriggered: {
-            if (!appliedOnPress) {
-                control.applyBlockMarker("> ")
-            }
-            appliedOnPress = false
-        }
+        enabled: boldAction.enabled
+        onTriggered: control.applyBlockMarker("> ")
     }
 
     Action {
         id: checklistAction
-        property bool appliedOnPress: false
         text: control.checklistText
-        enabled: control.formattedEditing && editor.selectedText.length > 0
-        onTriggered: {
-            if (!appliedOnPress) {
-                control.applyBlockMarker("- [ ] ")
-            }
-            appliedOnPress = false
-        }
+        enabled: boldAction.enabled
+        onTriggered: control.applyBlockMarker("- [ ] ")
     }
 
     Rectangle {
@@ -426,7 +719,7 @@ Item {
             const rect = editor.positionToRectangle(pos)
             return Qt.rect(rect.x, rect.y - editorViewport.contentY, rect.width, rect.height)
         }
-        readonly property bool hasSelection: control.formattedEditing
+        readonly property bool hasSelection: control.formattedEditing && !control.showingPreview && !control.searchOpen
             && editor.selectedText.length > 0
             && anchorRect.y + anchorRect.height >= 0
             && anchorRect.y <= control.height
@@ -524,7 +817,7 @@ Item {
                 tooltipBg: control.tooltipBg
                 tooltipFg: control.tooltipFg
                 tooltipBorder: control.bubbleBorderColor
-                onPressed: control.applyQuoteOnPress()
+                onPressed: editor.forceActiveFocus()
             }
             ActionIconButton {
                 width: 30
@@ -540,7 +833,7 @@ Item {
                 tooltipBg: control.tooltipBg
                 tooltipFg: control.tooltipFg
                 tooltipBorder: control.bubbleBorderColor
-                onPressed: control.applyChecklistOnPress()
+                onPressed: editor.forceActiveFocus()
             }
         }
     }

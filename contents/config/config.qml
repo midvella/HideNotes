@@ -2,10 +2,12 @@ import QtQuick
 
 import org.kde.plasma.configuration
 
+import "../ui/js/Translations.js" as Translations
+
 ConfigModel {
     ConfigCategory {
-        name: Qt.locale().name.indexOf("tr") === 0 ? "Görünüm" : "Appearance"
-        icon: "preferences-desktop-color"
+        name: Translations.text(Translations.effectiveLanguage("", Qt.locale().uiLanguages), "Appearance and Language")
+        icon: "preferences-desktop-locale"
         source: "configGeneral.qml"
     }
 }

@@ -4,3 +4,5 @@ __pycache__/
 *.rej
 .DS_Store
 dist/*.plasmoid
+/hidenotes.zip
+/hidenotes-v*.zip
